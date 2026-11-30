@@ -1,4 +1,4 @@
-import * as path from 'path';
+import * as path from 'node:path';
 import dts from 'vite-plugin-dts';
 import { defineConfig } from 'vite';
 import libCss from 'vite-plugin-libcss';
