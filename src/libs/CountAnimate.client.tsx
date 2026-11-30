@@ -1,135 +1,143 @@
-// library
-import { HTMLAttributes, useEffect, useRef } from 'react';
+import { type HTMLAttributes, useState } from 'react';
 import { assignInlineVars } from '@vanilla-extract/dynamic';
-
-// stories
 import * as styles from './CountAnimate.css.ts';
 
-// types
-import type { ArrayUnion } from '../global';
+const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const frames = [...digits, ...digits];
+const maxAnimatedDigits = 64;
 
-const zeroToNine = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
-
-const numbers = [...zeroToNine, ...zeroToNine];
-
-type CountAnimateProps = {
+export type CountProps = {
   number: number | string;
+  /** Seconds between neighboring digits starting their animation. */
   delay?: number;
   height?: string;
   startDirection?: 'left' | 'right';
   comma?: boolean;
   initialAnimation?: boolean;
-} & HTMLAttributes<HTMLDivElement>;
+} & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'dangerouslySetInnerHTML'>;
 
-/**
- * @param number - 숫자 or 123,000 같은 문자 형식만 가능합니다.
- * @param delay - 숫자가 변경되는 딜레이 시간입니다. (default: 0.15)
- * @param height - 숫자의 높이를 지정합니다. (default: 20px)
- * @param startDirection - 숫자가 변경되는 방향을 지정합니다. (default: right)
- * @param comma - 숫자에 ,를 추가할지 여부를 지정합니다. (default: true)
- * @param initialAnimation - 초기 애니메이션을 실행할지 여부를 지정합니다. (default: true)
- */
-export default function Count({
+// Convert numeric exponent notation without rounding (formatted string inputs retain trailing zeros).
+function plainNumber(value: number): string {
+  const text = String(value);
+  const [mantissa, exponent] = text.split('e');
+  if (exponent === undefined) return text;
+
+  const sign = value < 0 ? '-' : '';
+  const [whole, fraction = ''] = mantissa.slice(sign.length).split('.');
+  const characters = whole + fraction;
+  const point = whole.length + Number(exponent);
+  if (point <= 0) return sign + '0.' + '0'.repeat(-point) + characters;
+  if (point >= characters.length) return sign + characters + '0'.repeat(point - characters.length);
+  return sign + characters.slice(0, point) + '.' + characters.slice(point);
+}
+
+function parseNumber(value: number | string) {
+  if (typeof value === 'number' && !Number.isFinite(value)) return null;
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  const text = typeof value === 'number' ? plainNumber(value) : value;
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text)) return null;
+  const sign = /^[+-]/.test(text) ? text[0] : '';
+  const [whole, fraction] = text.slice(sign.length).replace(/,/g, '').split('.');
+  return { sign, whole, fraction };
+}
+
+function groupDigits(whole: string): string {
+  const firstGroup = whole.length % 3 || 3;
+  const groups = [whole.slice(0, firstGroup)];
+  for (let index = firstGroup; index < whole.length; index += 3) groups.push(whole.slice(index, index + 3));
+  return groups.join(',');
+}
+
+export function Count({
   number = 12345,
   delay = 0.15,
   height = '20px',
   startDirection = 'right',
   comma = true,
   initialAnimation = true,
-  ...props
-}: CountAnimateProps) {
-  const firstRender = useRef(true);
-  const numberStore = useRef<number | string>(number);
+  ...attributes
+}: CountProps) {
+  // Children belong to the counter. Drop conflicting props from plain-JS callers too.
+  const props: HTMLAttributes<HTMLDivElement> = attributes;
+  delete props.children;
+  delete props.dangerouslySetInnerHTML;
+  const [recorded, setRecorded] = useState(() => ({
+    number,
+    value: parseNumber(number),
+    previous: undefined as ReturnType<typeof parseNumber> | undefined,
+  }));
+  let state = recorded;
+  if (!Object.is(recorded.number, number)) {
+    state = { number, value: parseNumber(number), previous: recorded.value };
+    setRecorded(state);
+  }
+  const { value, previous } = state;
 
-  useEffect(() => {
-    numberStore.current = number;
-    firstRender.current = false;
-  }, [number]);
+  if (!value) return <div {...props}>숫자 또는 123,000 같은 형식의 문자열을 입력해 주세요.</div>;
 
-  useEffect(() => {
-    const element = document.getElementById('element');
+  const { sign, whole, fraction } = value;
+  const totalDigits = whole.length + (fraction?.length ?? 0);
+  const grouped = comma ? groupDigits(whole) : whole;
+  const formatted = sign + grouped + (fraction === undefined ? '' : '.' + fraction);
+  if (totalDigits > maxAnimatedDigits) return <div {...props}>{formatted}</div>;
 
-    if (element) {
-      element.style.willChange = 'transform';
+  const stagger = Number.isFinite(delay * totalDigits) && delay >= 0 ? delay : 0.15;
+  const initial = previous === undefined && initialAnimation;
 
-      element.classList.add('animate');
+  function renderDigit(character: string, before: string | undefined, index: number) {
+    const current = Number(character) as (typeof digits)[number];
+    const prior = before === undefined ? current : Number(before);
+    const position = startDirection === 'left' ? index : totalDigits - index - 1;
+    const className = initial
+      ? styles.number({ number: current, delay: 'delay' })
+      : prior === current
+        ? styles.number({ change: 'noChange' })
+        : styles.number({ change: 'change', delay: 'delay' });
 
-      const TIME = setTimeout(() => {
-        element.style.willChange = 'auto';
-      }, 200);
-
-      return () => clearTimeout(TIME);
-    }
-  }, [number]);
-
-  if (number && !isNumericOrFormattedString(number))
-    return <p>'숫자 or 123,000 같은 문자 형식만 가능합니다.'</p>;
-
-  const pureNumString = typeof number == 'string' ? number.replace(/,/g, '') : number.toString();
-
-  const pureNumberStoreString =
-    typeof numberStore.current == 'string'
-      ? numberStore.current.replace(/,/g, '')
-      : numberStore.current.toString();
-
-  return (
-    <div key={number} {...props}>
-      {pureNumString.split('').map((srtNum, index) => {
-        const isEqual = srtNum === pureNumberStoreString[index];
-        const currentNum = Number(srtNum);
-        const prevNum = Number(pureNumberStoreString[index]);
-
-        return (
+    return (
+      <span
+        key={index}
+        className={styles.numberWrap}
+        style={assignInlineVars(styles.heightVars, { height })}
+      >
+        {frames.map((digit, frame) => (
           <span
-            id='element'
-            className={styles.numberWrap}
-            style={assignInlineVars(styles.heightVars, { height })}
-            key={`${pureNumString}-${index}`}
+            className={className}
+            style={assignInlineVars(styles.countAnimateVars, {
+              delay: `${stagger * position}s`,
+              translateY: `${-current * 100}%`,
+              fromTranslateY: `${-prior * 100}%`,
+            })}
+            key={frame}
           >
-            {numbers.map((number, numIndex) => (
-              <span
-                className={
-                  firstRender.current && initialAnimation
-                    ? styles.number({
-                        number: parseInt(srtNum) as ArrayUnion<typeof zeroToNine>,
-                        delay: 'delay',
-                      })
-                    : isEqual
-                      ? styles.number({ change: 'noChange', delay: 'delay' })
-                      : styles.number({ change: 'change', delay: 'delay' })
-                }
-                style={assignInlineVars(styles.countAnimateVars, {
-                  delay:
-                    startDirection == 'left'
-                      ? `${delay * index}s`
-                      : `${delay * (pureNumString.length - index)}s`,
-                  translateY: `${-currentNum * 100}%`,
-                  fromTranslateY: `${-prevNum * 100}%`,
-                })}
-                key={`${pureNumString}-${index}-${numIndex}`}
-              >
-                {comma ? addComma(pureNumString, number, index) : number}
-              </span>
-            ))}
+            {digit}
           </span>
-        );
-      })}
+        ))}
+      </span>
+    );
+  }
+
+  let integerIndex = 0;
+  const previousWhole = previous?.whole;
+  const previousFraction = previous?.fraction;
+  return (
+    <div {...props}>
+      <span className={styles.screenReaderOnly}>{formatted}</span>
+      <span key={formatted} aria-hidden="true">
+        {sign}
+        {[...grouped].map((character) => {
+          if (character === ',') return ',';
+          const index = integerIndex++;
+          const previousIndex = (previousWhole?.length ?? 0) - whole.length + index;
+          return renderDigit(character, previousWhole?.[previousIndex], index);
+        })}
+        {fraction === undefined ? null : '.'}
+        {fraction === undefined
+          ? null
+          : [...fraction].map((character, index) =>
+              renderDigit(character, previousFraction?.[index], whole.length + index),
+            )}
+      </span>
     </div>
   );
-}
-
-// 숫자 or 123,000 같은 문자 형식을 체크하는 함수
-function isNumericOrFormattedString(value: any): value is number | string {
-  return typeof value === 'number' || /^\d{1,3}(,\d{3})*$/.test(value) || /^\d+$/.test(value);
-}
-
-// ,를 추가하는 함수
-function addComma(pureNumString: string, number: number, index: number) {
-  if (pureNumString.length < 4 || pureNumString.length - 1 == index) return number;
-
-  if (pureNumString.length % 3 == 1 && index % 3 == 0) return `${number},`;
-  if (pureNumString.length % 3 == 2 && index % 3 == 1) return `${number},`;
-  if ((pureNumString.length % 3 == 3 || pureNumString.length % 3 == 0) && index % 3 == 2) return `${number},`;
-
-  return number;
 }

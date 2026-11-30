@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declarationMap": false,
+    "rootDir": "./src/libs",
+    "outDir": "./dist/.types"
+  },
+  "include": ["src/libs/CountAnimate.client.tsx"]
+}

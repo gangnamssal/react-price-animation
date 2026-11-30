@@ -215,7 +215,17 @@ export const numberWrap = style({
 });
 
 export const number = recipe({
-  base: { display: 'block', textAlign: 'center' },
+  base: {
+    display: 'block',
+    textAlign: 'center',
+    '@media': {
+      '(prefers-reduced-motion: reduce)': {
+        animation: 'none !important',
+        opacity: '1 !important',
+        transform: `translate3d(0, ${countAnimateVars.translateY}, 0)`,
+      },
+    },
+  },
 
   variants: {
     number: {
@@ -236,4 +246,14 @@ export const number = recipe({
       noChange: { animation: `${numberNoChangeAnimation} forwards` },
     },
   },
+});
+
+export const screenReaderOnly = style({
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  padding: 0,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
 });

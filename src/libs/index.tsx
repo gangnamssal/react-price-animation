@@ -1,1 +1,2 @@
-export { default as Count } from './CountAnimate.client.tsx';
+export { Count } from './CountAnimate.client.js';
+export type { CountProps } from './CountAnimate.client.js';

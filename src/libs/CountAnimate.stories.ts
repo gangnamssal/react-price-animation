@@ -1,5 +1,5 @@
 // stories
-import CountAnimate from './CountAnimate.client.tsx';
+import { Count as CountAnimate } from './CountAnimate.client.tsx';
 
 const meta = {
   component: CountAnimate,
@@ -88,26 +88,26 @@ const meta = {
 
 export default meta;
 
-export const numberValue = {
+export const NumberValue = {
   args: {
     number: 12345,
   },
 };
 
-export const stringValue = {
+export const StringValue = {
   args: {
     number: '123,000',
   },
 };
 
-export const delayZeroDotThreeValue = {
+export const DelayZeroDotThreeValue = {
   args: {
     number: 12345,
     delay: 0.3,
   },
 };
 
-export const height40px = {
+export const Height40px = {
   args: {
     number: 12345,
     height: '40px',
@@ -115,21 +115,21 @@ export const height40px = {
   },
 };
 
-export const startDirectionLeft = {
+export const StartDirectionLeft = {
   args: {
     number: 12345,
     startDirection: 'left',
   },
 };
 
-export const commaFalse = {
+export const CommaFalse = {
   args: {
     number: 12345,
     comma: false,
   },
 };
 
-export const initialAnimationFalse = {
+export const InitialAnimationFalse = {
   args: {
     number: 12345,
     initialAnimation: false,
